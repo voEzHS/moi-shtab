@@ -7,7 +7,7 @@ import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { ask, Err } from './lib/ask.js';
+import { ask, ready, Err } from './lib/ask.js';
 
 const PROD = process.env.NODE_ENV === 'production' || !!process.env.RENDER, DEV = !PROD && process.env.GARMIN_BASE_URL;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.txt': 'text/plain', '.wasm': 'application/wasm' };
@@ -50,8 +50,8 @@ async function api(req, res, p) {
     const x = boxes.get(String(b.id)); if (!x?.box) return json(req, res, 410, { error: 'old_code' }); return json(req, res, 200, { box: x.box });
   }
   if (p === '/api/done') { const x = boxes.get(String(b.id)); if (x && x.box === b.box) { x.box = ''; x.done = true; } return json(req, res, 200, { ok: true }); }
-  if (p === '/api/ai') return json(req, res, 200, { on: !!process.env.ANTHROPIC_API_KEY });
-  if (p === '/api/ask') { if (limited(ip, 'a', 40, 864e5) || limited('all', 'a', 200, 864e5)) return json(req, res, 429, { error: 'ask_limit' }); return json(req, res, 200, await ask(b)); }
+  if (p === '/api/ai') return json(req, res, 200, { on: await ready() });
+  if (p === '/api/ask') { if (limited(ip, 'a', 40, 864e5) || limited('all', 'a', 190, 864e5)) return json(req, res, 429, { error: 'ask_limit' }); return json(req, res, 200, await ask(b)); }
   return json(req, res, 404, { error: 'not_found' });
 }
 
