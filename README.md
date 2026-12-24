@@ -4,7 +4,7 @@
 
 - `server.js` отдаёт приложение и ходит в Garmin. Базы данных нет: ключ Garmin лежит на телефоне в зашифрованной cookie, план и настройки в памяти телефона.
 - `lib/garmin.js` чтение Garmin Connect Personal API и файлов FIT.
-- `public/core.js` расчёты: силы, слабое звено, план, прогноз. `public/app.js` экраны, `public/art.js` рисунки.
+- `public/core.js` расчёты: силы, слабое звено, план, прогноз. `public/app.js` экраны.
 - `public/coach.js` правила ИИ-тренера, `lib/ask.js` запрос к ИИ. `public/demo.js` пробные данные.
 
 Запуск: `npm ci && npm start`. Проверки: `npm test`.
