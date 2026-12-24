@@ -8,7 +8,7 @@ const txt = (s, n) => String(s ?? '').replace(/[<>"'&`]/g, '').slice(0, n), plan
 export function restore(o) {
   if (o?.app !== 'moi-shtab' || !o.st) throw new Error('bad_file'); const s = o.st, r = { name: txt(s.name, 24), over: plan(s.over), past: plan(s.past), careful: s.careful !== false, easy: s.easy !== false, toured: true, ck: {} };
   const d = Array.isArray(s.days) ? [...new Set(s.days)].filter(x => Number.isInteger(x) && x >= 0 && x < 7).sort() : []; if (d.length > 2 && d.length < 7) { r.days = d; r.longDay = d.includes(s.longDay) ? s.longDay : d.at(-1); }
-  const g = s.set; if (g && [5, 10, 21.1, 42.2].includes(g.dist) && num(g.race, 15000, 40000) && num(g.start, 15000, 40000)) r.set = { name: txt(g.name, 40) || 'Мой старт', dist: g.dist, race: g.race, start: g.start, made: num(g.made, 15000, 40000) ? g.made : g.start, base: num(g.base, 5, 200) ? g.base : 20, longest: num(g.longest, 3, 60) ? g.longest : 8, goal: num(g.goal, 600, 40000) ? g.goal : 0 };
+  const g = s.set; if (g && num(g.dist, 3, 42.2) && num(g.race, 15000, 40000) && num(g.start, 15000, 40000)) r.set = { name: txt(g.name, 40) || 'Мой старт', dist: g.dist, race: g.race, start: g.start, made: num(g.made, 15000, 40000) ? g.made : g.start, base: num(g.base, 5, 200) ? g.base : 20, longest: num(g.longest, 3, 60) ? g.longest : 8, goal: num(g.goal, 600, 40000) ? g.goal : 0 };
   if (Array.isArray(s.shoes)) r.shoes = s.shoes.slice(0, 20).filter(x => num(x?.from, 0, 5000) && num(x.lim, 50, 5000) && num(x.since, 15000, 40000)).map((x, j) => ({ id: num(x.id, 1, 9e15) ? x.id : j + 1, name: txt(x.name, 40), from: x.from, lim: x.lim, use: ['all', 'easy', 'fast'].includes(x.use) ? x.use : 'all', since: x.since }));
   return r;
 }

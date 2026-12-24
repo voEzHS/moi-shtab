@@ -41,7 +41,7 @@ const strength = () => mk('str', 'Силовая, 30 минут', [], 'Ноги,
 const intervals = n => { const s = [{ k: 'E', km: 2 }]; for (let j = 0; j < n; j++) s.push({ k: 'I', km: 1 }, { k: 'R', km: .4 }); s.push({ k: 'E', km: 1.2 }); return mk('q', `Быстро: ${n} раз${n > 4 ? '' : 'а'} по 1\u00a0км`, s, 'Такая тренировка поднимает скорость.'); };
 const tempo = km => mk('q', `Быстро: ${String(km).replace('.', ',')}\u00a0км подряд`, [{ k: 'E', km: 2 }, { k: 'T', km }, { k: 'E', km: 1.5 }], 'Такая тренировка учит держать темп старта.');
 
-export const distName = km => ({ 5: '5 км', 10: '10 км', 21.1: 'Полумарафон', 42.2: 'Марафон' })[km] || km + ' км';
+export const distName = km => ({ 5: '5 км', 10: '10 км', 21.1: 'Полумарафон', 42.2: 'Марафон' })[km] || String(km).replace('.', ',') + ' км';
 export const exact = km => km === 21.1 ? 21.0975 : km === 42.2 ? 42.195 : km;
 
 // Из дней бега: длинная пробежка там, где попросили, быстрая как можно дальше от неё, силовая не накануне тяжёлых дней.
@@ -55,24 +55,29 @@ export function layout(days = [1, 3, 5, 6], longDay = 6) {
 // Что нужно уметь к старту: самая длинная пробежка и километры в неделю.
 // Марафон: по обзору 92 планов (Knopp и др., 2024) у планов с малым объёмом в среднем 43 км в неделю и самая длинная около 31 км.
 // Остальные дистанции: обычная тренерская практика для любителей.
-export const NEED = { 5: { long: 9, week: 22 }, 10: { long: 12, week: 28 }, 21.1: { long: 18, week: 36 }, 42.2: { long: 30, week: 45 } };
+const ANCHOR = [5, 10, 21.1, 42.2], NEED = { 5: { long: 9, week: 22 }, 10: { long: 12, week: 28 }, 21.1: { long: 18, week: 36 }, 42.2: { long: 30, week: 45 } };
+// Своя дистанция, например 15 или 30 км: всё берём между двумя соседними обычными.
+export const okDist = d => typeof d === 'number' && d >= 3 && d <= 42.2;
+const near = d => ANCHOR.reduce((a, b) => Math.abs(b - d) < Math.abs(a - d) ? b : a), between = (d, f) => { if (d <= 5) return f(5); const j = Math.max(1, ANCHOR.findIndex(a => a >= d)), a = ANCHOR[j - 1], b = ANCHOR[j]; return f(a) + (f(b) - f(a)) * (d - a) / (b - a); };
+export const need = d => NEED[d] || { long: Math.round(between(d, a => NEED[a].long)), week: Math.round(between(d, a => NEED[a].week)) };
+const far = d => clamp((d - 21.1) / 21.1, 0, 1); // насколько это уже марафон: от 0 до 1
 const QUAL = { 5: 'IIT', 10: 'ITI', 21.1: 'TI', 42.2: 'TTI' }, QSPEED = { 5: 'I', 10: 'I', 21.1: 'ITI', 42.2: 'TI' };
 
 // set: {race, dist, start, base, longest, days, longDay, focus, now}. race и start — номера дней, start всегда понедельник.
 // now: {w, km, long, ratio} — что вышло на деле к началу текущей недели. От этого план считается дальше.
 export function makePlan(set) {
-  const N = Math.max(1, (monday(set.race) - set.start) / 7 + 1), M = set.dist > 40, taper = Math.min(N, M ? 3 : set.dist > 20 ? 2 : 1), W = N - taper, need = NEED[set.dist] || NEED[21.1];
+  const N = Math.max(1, (monday(set.race) - set.start) / 7 + 1), M = set.dist > 32, taper = Math.min(N, M ? 3 : set.dist > 20 ? 2 : 1), W = N - taper, req = need(set.dist);
   const peakW = Math.round(W * .22), devW = Math.round(W * .33), baseW = W - peakW - devW;
   const phases = [['Привыкаем', baseW, 'Больше лёгкого бега, тело привыкает к нагрузке.'], ['Ускоряемся', devW, 'Растут и длинные пробежки, и скорость.'], ['Репетируем', peakW, 'Самые длинные пробежки, кусочки в темпе старта.'], ['Отдыхаем', taper, 'Бега меньше, чтобы выйти на старт свежим.']].filter(p => p[1] > 0);
   const phaseAt = w => { let c = 0; for (const p of phases) { if (w < c + p[1]) return p; c += p[1]; } return phases[phases.length - 1]; };
-  const base = clamp(set.base || 20, 12, 90), cap = M ? 62 : set.dist > 20 ? 56 : 46, top = Math.max(base, Math.min(cap, base * Math.min(3, 1 + .075 * W))), long0 = clamp(set.longest || base * .36, 5, need.long), step = M ? 2 : 1.5, part = M ? .55 : .45;
+  const base = clamp(set.base || 20, 12, 90), cap = M ? 62 : set.dist > 20 ? 56 : 46, top = Math.max(base, Math.min(cap, base * Math.min(3, 1 + .075 * W))), long0 = clamp(set.longest || base * .36, 5, req.long), step = M ? 2 : 1.5, part = M ? .55 : .45;
   const light = w => w % 4 === 3 && w < W - 1; // каждая четвёртая неделя легче
-  const curve = (w0, v0, l0, hold) => { const out = []; let v = v0, l = l0; for (let w = w0; w < W; w++) { if (w > w0 || !hold) { const left = Math.max(1, W - w); if (w > w0) v = Math.min(top, Math.max(v, Math.min(v * 1.09, v + (top - v) / left))); if (w > w0 && !light(w)) l = Math.min(need.long, l + step); } const V = light(w) ? v * .85 : v; out[w] = { v: V, l: Math.min(light(w) ? l * .75 : l, V * part) }; } return out; };
+  const curve = (w0, v0, l0, hold) => { const out = []; let v = v0, l = l0; for (let w = w0; w < W; w++) { if (w > w0 || !hold) { const left = Math.max(1, W - w); if (w > w0) v = Math.min(top, Math.max(v, Math.min(v * 1.09, v + (top - v) / left))); if (w > w0 && !light(w)) l = Math.min(req.long, l + step); } const V = light(w) ? v * .85 : v; out[w] = { v: V, l: Math.min(light(w) ? l * .75 : l, V * part) }; } return out; };
   const wk = curve(0, base, long0), n = set.now; let eased = false, raised = false;
-  if (n && n.w > 0 && n.w < W && n.km > 0) { const v0 = clamp(n.km * (n.ratio < .7 ? 1 : 1.1), 10, wk[n.w].v / (light(n.w) ? .85 : 1) * (n.over > 1.1 ? 1.12 : 1)), l0 = clamp(n.long + (n.ratio < .7 ? 0 : step), 5, need.long), c = curve(n.w, v0, Math.min(l0, Math.max(long0, wk[n.w].l / (light(n.w) ? .75 : 1))), true); eased = c[n.w].v < wk[n.w].v * .92; raised = c[n.w].v > wk[n.w].v * 1.03; for (let w = n.w; w < W; w++) wk[w] = c[w]; }
+  if (n && n.w > 0 && n.w < W && n.km > 0) { const v0 = clamp(n.km * (n.ratio < .7 ? 1 : 1.1), 10, wk[n.w].v / (light(n.w) ? .85 : 1) * (n.over > 1.1 ? 1.12 : 1)), l0 = clamp(n.long + (n.ratio < .7 ? 0 : step), 5, req.long), c = curve(n.w, v0, Math.min(l0, Math.max(long0, wk[n.w].l / (light(n.w) ? .75 : 1))), true); eased = c[n.w].v < wk[n.w].v * .92; raised = c[n.w].v > wk[n.w].v * 1.03; for (let w = n.w; w < W; w++) wk[w] = c[w]; }
   const best = wk.length ? wk[wk.length - 1] : { v: base, l: long0 }, reach = wk.length ? Math.max(...wk.map(x => x.l)) : long0;
   for (let j = 0; j < taper; j++) wk.push({ v: best.v * [.72, .55, .4][j], l: M ? [reach * .62, reach * .4, 0][j] : reach * .6 });
-  const L = layout(set.days, set.longDay), easies = Math.max(1, L.run.length - 2), seqAt = w => (set.focus === 'speed' && w >= (n?.w ?? 0) ? QSPEED : QUAL)[set.dist] || 'TI';
+  const L = layout(set.days, set.longDay), easies = Math.max(1, L.run.length - 2), seqAt = w => (set.focus === 'speed' && w >= (n?.w ?? 0) ? QSPEED : QUAL)[near(set.dist)];
   const day = i => {
     const left = set.race - i; if (left < 0) return rest('Отдых после старта');
     if (left === 0) return mk('race', distName(set.dist), [{ k: 'G', km: set.dist }], 'День старта.');
@@ -88,7 +93,7 @@ export function makePlan(set) {
     const q = more * .42; if (x.v < 18) return easy(Math.max(3, half(q)), 'Легко, с ускорениями');
     const seq = seqAt(w); return seq[w % seq.length] === 'I' ? intervals(clamp(Math.round((q - 3.2) / 1.4), 3, 6)) : tempo(clamp(half(q - 3.5), 3, M ? 12 : 8));
   };
-  return { N, W, phases, day, phaseOf: phaseAt, reach: Math.max(5, half(reach)), top: best.v, eased, raised, need };
+  return { N, W, phases, day, phaseOf: phaseAt, reach: Math.max(5, half(reach)), top: best.v, eased, raised, need: req };
 }
 // Факт против плана за один день: more — заметно больше, less — заметно меньше, miss — пропуск.
 export const mark = (planned, ran, past) => ran ? !planned ? 'extra' : ran >= planned * 1.25 && ran - planned >= 1.5 ? 'more' : ran <= planned * .75 && planned - ran >= 1 ? 'less' : 'done' : planned && past ? 'miss' : null;
@@ -112,8 +117,8 @@ export function feasible(set, plan = makePlan(set)) {
 // Прогноз. Формулы по скорости обещают слишком хорошее время тем, кто мало бегает, особенно на марафоне
 // (Vickers и Vertosick, 2016: у половины любителей ошибка от 10 минут). Поэтому добавляем нехватку объёма и длинных пробежек. Коэффициенты: наша оценка.
 export function forecast(vd, dist, week, long) {
-  const n = NEED[dist] || NEED[21.1], lack = 1 - .5 * clamp(week / n.week, 0, 1) - .5 * clamp(long / n.long, 0, 1);
-  return raceTime(vd, exact(dist)) * (1 + (dist > 40 ? .03 + .14 * lack : { 5: .01, 10: .02, 21.1: .05 }[dist] * lack));
+  const n = need(dist), lack = 1 - .5 * clamp(week / n.week, 0, 1) - .5 * clamp(long / n.long, 0, 1);
+  return raceTime(vd, exact(dist)) * (1 + .03 * far(dist) + between(dist, a => ({ 5: .01, 10: .02, 21.1: .05, 42.2: .14 })[a]) * lack);
 }
 // Куда придём к старту, если держаться плана: чуть выше форма и столько бега, сколько в плане.
 // Обещаем только 70% расчётного улучшения: жизнь вмешивается в любой план.
@@ -121,11 +126,11 @@ export const projected = (vd, dist, plan, weeks, now) => { const best = forecast
 
 // Слабое звено: чего сильнее всего не хватает до цели. От этого зависят и слова, и сами тренировки.
 export function diagnose({ runs, today, dist, goal, vd, week, long, ratio, energy, left }) {
-  const n = NEED[dist] || NEED[21.1], want = vdotOf(exact(dist), goal / (dist > 40 ? 1.03 : 1));
+  const n = need(dist), want = vdotOf(exact(dist), goal / (1 + .03 * far(dist)));
   const speed = vd ? clamp(1 - (want - vd) / want / .12, .04, 1) : null, stamina = clamp(.6 * long / n.long + .4 * week / n.week, .04, 1), rhythm = ratio === null ? null : clamp(ratio, .04, 1);
   let key = speed !== null && 1 - speed > 1 - stamina ? 'speed' : 'stamina';
   if ((speed === null || speed > .92) && stamina > .92) key = 'keep';
-  if (rhythm !== null && rhythm < .6) key = 'rhythm'; if (energy !== null && energy < 52) key = 'recover'; if (left <= (dist > 40 ? 20 : 13)) key = 'fresh';
+  if (rhythm !== null && rhythm < .6) key = 'rhythm'; if (energy !== null && energy < 52) key = 'recover'; if (left <= (dist > 32 ? 20 : 13)) key = 'fresh';
   return { key, speed, stamina, rhythm };
 }
 
