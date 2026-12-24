@@ -140,6 +140,8 @@ export function stairs(plan, set, longest) {
 export const baselines = (days, today) => { const f = k => { const p = days.filter(d => d.day < today && d.day >= today - 28 && Number.isFinite(d[k])).map(d => d[k]); return p.length >= 5 ? median(p) : NaN; }; return { hrv: f('hrv'), rhr: f('rhr') }; };
 // Одна ночь HRV прыгает сама по себе, поэтому, если Garmin уже дал статус за неделю, он держит оценку в своих границах.
 const hrvPart = (d, b) => { if (!Number.isFinite(d.hrv)) return null; const x = b.hrv ? clamp(80 + (d.hrv / b.hrv - 1) * 200, 3, 100) : null, lim = { BALANCED: [70, 100], UNBALANCED: [35, 75], LOW: [10, 50], POOR: [3, 30] }[d.hrvSt]; return lim ? clamp(x ?? (lim[0] + lim[1]) / 2, ...lim) : x; };
+// Красные флаги. Если хоть один поднят, «сил много» не бывает: иначе показатель говорит «сбавьте», а главный экран зовёт на быструю тренировку.
+export const flags = (d, b) => ({ sleep: d.sl < 360 || d.score < 50, rhr: !!b.rhr && d.rhr >= b.rhr + 7, hrv: d.hrvSt ? ['LOW', 'POOR'].includes(d.hrvSt) : !!b.hrv && d.hrv < b.hrv * .8, bb: d.bb < 40 });
 export function readiness(d, b, feel = 0, legs = 0) {
   if (!d) return null;
   const has = Number.isFinite, part = [
@@ -149,7 +151,7 @@ export function readiness(d, b, feel = 0, legs = 0) {
     has(d.bb) ? clamp(d.bb, 0, 100) : null];
   const wt = [.35, .25, .2, .2]; let s = 0, w = 0; part.forEach((p, j) => { if (p !== null) { s += p * wt[j]; w += wt[j]; } });
   if (w < .35) return { score: null, part, level: null };
-  let x = s / w + [0, -12, -5, 0, 3][feel] + [0, 0, -8][legs]; const sick = has(d.rhr) && b.rhr && d.rhr >= b.rhr + 10; if (sick) x = Math.min(x, 38);
+  let x = s / w + [0, -12, -5, 0, 3][feel] + [0, 0, -8][legs]; const sick = has(d.rhr) && b.rhr && d.rhr >= b.rhr + 10; if (Object.values(flags(d, b)).some(Boolean)) x = Math.min(x, 74); if (sick) x = Math.min(x, 38);
   const score = Math.round(clamp(x, 1, 100)); return { score, part, sick: !!sick, level: score >= 75 ? 2 : score >= 40 ? 1 : 0 };
 }
 
