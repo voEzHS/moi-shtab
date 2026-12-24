@@ -1,0 +1,7 @@
+// Перенос ключа с компьютера на телефон коротким кодом. Компьютер шифрует, телефон расшифровывает, сервер хранит закрытую коробку до 15 минут и открыть её не может.
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', enc = new TextEncoder(), b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+export const newCode = () => { let s = ''; while (s.length < 12) for (const x of crypto.getRandomValues(new Uint8Array(24))) if (x < 248 && s.length < 12) s += ABC[x % 31]; return s; };
+export const clean = s => String(s).toUpperCase().replace(/[^0-9A-Z]/g, ''), show = c => c.match(/.{4}/g).join(' ');
+const keyOf = async c => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('moi-shtab:' + c.slice(0, 4)), iterations: 600000 }, await crypto.subtle.importKey('raw', enc.encode(c.slice(4)), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+export async function lock(code, o) { const iv = crypto.getRandomValues(new Uint8Array(12)); return b64(iv) + '.' + b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(code), enc.encode(JSON.stringify(o)))); }
+export async function unlock(code, box) { const [iv, d] = box.split('.').map(un); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await keyOf(code), d))); }

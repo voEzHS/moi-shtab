@@ -132,8 +132,16 @@ a{color:var(--link)}.btn:disabled{opacity:.45}.wide{width:100%;margin-top:14px}
 .leg{display:inline-flex;align-items:center;gap:6px;margin-inline-end:14px;font-size:15px}.leg i{width:12px;height:20px;border-radius:6px}.leg .g{background:#12875a}.leg .y{background:#d59a1a}.leg .d{border:2px dashed light-dark(#8b9ac2,#6b7aa5)}
 .intop{min-height:58px}.tip .pips{flex:0 1 auto;min-width:0}@media(max-width:359px){.tip .pips{display:none}.leg{margin-inline-end:8px;font-size:14px}}
 
+.steps li>span{flex:1}
 /* Перенос на телефон */
-.qr{display:block;width:min(100%,260px);margin:18px auto;background:#fff;border-radius:18px}.qr path{fill:#0d1b3d}
+.code{font:500 34px/1.2 Geologica,system-ui,sans-serif;letter-spacing:.04em;text-align:center;background:var(--pan);border-radius:18px;padding:22px 10px;margin:16px 0}.codein{font-size:22px!important;letter-spacing:.06em;text-transform:uppercase}.steps .btn{margin-top:12px}a.btn{display:block;text-decoration:none}
+/* Показатели с часов */
+.vit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:20px}.vit button{background:var(--pan);border-radius:16px;padding:11px 14px;display:block}.vit small,.vit b,.vit em{display:block}.vit b{font:500 21px/1.25 Geologica,system-ui,sans-serif;letter-spacing:-.02em}.vit em,.mr em,.mval em{font-style:normal;font-weight:600;font-size:15px;line-height:1.35;color:var(--mut)}
+.vit .g,.mr .g,.mval .g{color:light-dark(#0f7a4f,#5fd3a0)}.vit .m,.mr .m,.mval .m{color:light-dark(#a04b00,#ffb16b)}.vit .b,.mr .b,.mval .b{color:light-dark(#b3261e,#ff9b92)}
+.mr{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;padding:12px 0;min-height:66px;border-top:1px solid var(--line)}.mr>span:last-child{text-align:end;flex:none}.mr b{display:block;font-weight:600}.mr small{display:block}.mr>span:last-child b{font:500 21px/1.25 Geologica,system-ui,sans-serif;letter-spacing:-.02em}
+.bodyv h3{margin:26px 0 8px}.bodyv .tt{margin:4px 0 6px}.mutd{color:var(--mut)}.mval{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.mval b{font:300 46px/1.15 Geologica,system-ui,sans-serif;letter-spacing:-.03em}.mval span{color:var(--mut)}.mval em{margin-inline-start:auto;font-size:18px}#sheet .mval~.lead{margin-top:10px}
+.phs{display:flex;gap:2px;height:16px;border-radius:8px;overflow:hidden;margin-top:16px}.p0{background:light-dark(#173a8f,#3f6be0)}.p1{background:light-dark(#4f86f0,#86a9ff)}.p2{background:light-dark(#b5cffb,#c6d6ff)}.p3{background:light-dark(#e2a13a,#e2a13a)}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:9px}.mx{margin-top:12px}
+nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 /* Крупный вид: один экран, большие буквы */
 .soon{margin-top:18px!important}.soon b{font-weight:600;color:var(--ink)}
 .easy nav{display:block;padding:8px 20px max(12px,env(safe-area-inset-bottom,0px))}.easy nav .btn{display:block;width:100%;color:var(--ink);font-size:20px;font-weight:600;min-height:60px;padding:0}
@@ -143,3 +151,5 @@ a{color:var(--link)}.btn:disabled{opacity:.45}.wide{width:100%;margin-top:14px}
 @media(max-height:620px){.easy .stagebox:not(.goal) .scene{height:205px;padding-top:52px}.easy .score{font-size:84px}.easy .do h1{font-size:31px}.easy .do>p{font-size:18px}.easy .facts{margin-top:12px}.easy nav .btn{min-height:52px}}
 .easy .stagebox:not(.goal){background-size:auto,cover;background-position:0 0,50% 42%;background-repeat:no-repeat}.easy .do .row .btn{padding-inline:8px}
 @media(max-width:359px){.easy .do .btn{font-size:18px;min-height:58px}}
+.easy .vit small{font-size:17px}.easy .vit b{font-size:25px}.easy .vit em,.easy .mr em{font-size:17px}.easy .bodyv h3{font-size:22px}.easy .mr{min-height:78px}.easy .mr b{font-size:20px}.easy .mr>span:last-child b{font-size:25px}.easy .mr small{font-size:16px}.easy .mutd{font-size:19px}
+@media(max-width:359px){.vit button{padding:10px}.easy .vit b{font-size:21px}.easy .vit em,.easy .vit small{font-size:15px}.code{font-size:27px}}

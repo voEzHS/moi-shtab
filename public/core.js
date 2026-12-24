@@ -19,7 +19,7 @@ export const raceTime = (vd, km) => { let a = km * 120, b = km * 900; for (let j
 export const paces = vd => { const p = { E: paceAt(vd, .67), T: paceAt(vd, .88), I: paceAt(vd, .975), R: paceAt(vd, .6) }; return { p, band: { E: [paceAt(vd, .72), paceAt(vd, .62)], T: [p.T - 4, p.T + 5], I: [p.I - 4, p.I + 4], R: [p.R - 10, p.R + 20] } }; };
 
 // Форма по пробежкам: сколько сил уходит на темп, видно по пульсу.
-export const isRun = r => /running$/.test(r.type || '');
+export const isRun = r => /(^|_)(running|run)$/.test(r.type || ''); // и virtual_run, и trail_running
 export const runVdot = (r, hrMax, hrRest) => {
   if (!isRun(r) || !r.km || r.km < 3 || !r.t || r.t < 900 || !r.h || !hrMax || !hrRest || hrMax - hrRest < 60) return null;
   const x = (r.h - hrRest) / (hrMax - hrRest); if (x < .55 || x > .87) return null;
@@ -136,12 +136,15 @@ export function stairs(plan, set, longest) {
 }
 
 // Готовность. Чего часы не прислали, то в расчёт не входит.
-export const baselines = (days, today) => { const p = days.filter(d => d.day < today && d.day >= today - 28); return { hrv: median(p.map(d => d.hrv ?? NaN)), rhr: median(p.map(d => d.rhr ?? NaN)) }; };
+// Обычное для человека: середина за 28 дней. Меньше пяти ночей это ещё не «обычное», тогда не сравниваем.
+export const baselines = (days, today) => { const f = k => { const p = days.filter(d => d.day < today && d.day >= today - 28 && Number.isFinite(d[k])).map(d => d[k]); return p.length >= 5 ? median(p) : NaN; }; return { hrv: f('hrv'), rhr: f('rhr') }; };
+// Одна ночь HRV прыгает сама по себе, поэтому, если Garmin уже дал статус за неделю, он держит оценку в своих границах.
+const hrvPart = (d, b) => { if (!Number.isFinite(d.hrv)) return null; const x = b.hrv ? clamp(80 + (d.hrv / b.hrv - 1) * 200, 3, 100) : null, lim = { BALANCED: [70, 100], UNBALANCED: [35, 75], LOW: [10, 50], POOR: [3, 30] }[d.hrvSt]; return lim ? clamp(x ?? (lim[0] + lim[1]) / 2, ...lim) : x; };
 export function readiness(d, b, feel = 0, legs = 0) {
   if (!d) return null;
   const has = Number.isFinite, part = [
-    has(d.sl) ? clamp(d.sl / 450 * 100, 0, 100) : null,
-    has(d.hrv) && b.hrv ? clamp(80 + (d.hrv / b.hrv - 1) * 200, 3, 100) : null,
+    has(d.sl) ? clamp(has(d.score) ? d.sl / 450 * 60 + d.score * .4 : d.sl / 450 * 100, 0, 100) : null, // длина сна и оценка Garmin
+    hrvPart(d, b),
     has(d.rhr) && b.rhr ? clamp(85 - (d.rhr - b.rhr) * 7, 3, 100) : null,
     has(d.bb) ? clamp(d.bb, 0, 100) : null];
   const wt = [.35, .25, .2, .2]; let s = 0, w = 0; part.forEach((p, j) => { if (p !== null) { s += p * wt[j]; w += wt[j]; } });
