@@ -131,3 +131,15 @@ a{color:var(--link)}.btn:disabled{opacity:.45}.wide{width:100%;margin-top:14px}
 .tip{position:absolute;inset-inline:16px;background:var(--bg);border-radius:22px;padding:18px 18px 14px;box-shadow:0 14px 40px #050b1f80}.tip p{font-size:17px;margin-top:4px;color:var(--mut)}.tipf{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}.tipf>button:first-child{color:var(--mut);font-size:15px}.tipf .btn{min-height:46px;padding-inline:20px}.tip .pips i{width:5px;height:5px}.tip .pips{gap:4px;color:var(--link)}
 .leg{display:inline-flex;align-items:center;gap:6px;margin-inline-end:14px;font-size:15px}.leg i{width:12px;height:20px;border-radius:6px}.leg .g{background:#12875a}.leg .y{background:#d59a1a}.leg .d{border:2px dashed light-dark(#8b9ac2,#6b7aa5)}
 .intop{min-height:58px}.tip .pips{flex:0 1 auto;min-width:0}@media(max-width:359px){.tip .pips{display:none}.leg{margin-inline-end:8px;font-size:14px}}
+
+/* Перенос на телефон */
+.qr{display:block;width:min(100%,260px);margin:18px auto;background:#fff;border-radius:18px}.qr path{fill:#0d1b3d}
+/* Крупный вид: один экран, большие буквы */
+.soon{margin-top:18px!important}.soon b{font-weight:600;color:var(--ink)}
+.easy nav{display:block;padding:8px 20px max(12px,env(safe-area-inset-bottom,0px))}.easy nav .btn{display:block;width:100%;color:var(--ink);font-size:20px;font-weight:600;min-height:60px;padding:0}
+.easy .stagebox .scene{height:clamp(270px,42vh,400px);padding-top:62px}.easy .score{font-size:118px}.easy .word{font-size:25px}.easy .thin{width:160px;height:6px}.easy .top.over h3{font-size:19px}
+.easy .goal .scene{height:clamp(350px,54vh,470px)}.easy .do h1{font-size:36px}.easy .do>p,.easy .tip p,.easy .inbox>p{font-size:20px}.easy .do .btn{min-height:66px;font-size:21px}.easy .facts b{font-size:36px}.easy .facts small,.easy #sheet .s,.easy #sheet small{font-size:17px}
+.easy #sheet{font-size:19px}.easy #sheet h2{font-size:27px}.easy .bigs li,.easy .lead,.easy .msg{font-size:21px}.easy .go{min-height:68px;font-size:20px}.easy .note{font-size:19px}.easy .tip h2{font-size:26px}.easy .tipf .btn{font-size:20px;min-height:54px}.easy .strip{font-size:17px}.easy .tiny{font-size:18px}
+@media(max-height:620px){.easy .stagebox:not(.goal) .scene{height:205px;padding-top:52px}.easy .score{font-size:84px}.easy .do h1{font-size:31px}.easy .do>p{font-size:18px}.easy .facts{margin-top:12px}.easy nav .btn{min-height:52px}}
+.easy .stagebox:not(.goal){background-size:auto,cover;background-position:0 0,50% 42%;background-repeat:no-repeat}.easy .do .row .btn{padding-inline:8px}
+@media(max-width:359px){.easy .do .btn{font-size:18px;min-height:58px}}

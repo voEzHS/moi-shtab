@@ -13,11 +13,13 @@ const KINDS = [[/running$/, 'Бег'], [/(cycling|biking|ride)/, 'Велосип
 const kind = t => (KINDS.find(k => k[0].test(t)) || [0, 'Тренировка'])[1];
 
 /* Память телефона */
-const FRESH = () => ({ v: 2, seen: false, mode: 'demo', name: '', set: null, over: {}, hist: [], check: {}, rpe: {}, sc: 'ok', ran: 0, ck: {}, days: [1, 3, 5, 6], longDay: 6, quiet: {}, past: {}, talk: [], hi: 0, wish: null, toured: false, shoes: null, careful: true, trip: [], zone: '', pain: 0 });
+const FRESH = () => ({ v: 2, seen: false, mode: 'demo', name: '', set: null, over: {}, hist: [], check: {}, rpe: {}, sc: 'ok', ran: 0, ck: {}, days: [1, 3, 5, 6], longDay: 6, quiet: {}, past: {}, talk: [], hi: 0, wish: null, toured: false, shoes: null, careful: true, easy: document.documentElement.dataset.preview === '1', trip: [], zone: '', pain: 0 });
 const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* память недоступна, работаем без неё */ } };
 let st = { ...FRESH(), ...(load('shtab3') || {}) }, live = load('shtab-data'), tab = 'today', wk = null, pick = null, asking = false, sheet = null, pend = null, busy = false, fail = '', C = null, tt, last;
 const lapsOf = new Map();
 const save = () => store('shtab3', st);
+// Приглашение с компьютера: ?p= из кода, ?t= из иконки
+const Q = new URLSearchParams(location.search), INV = Q.get('t') ? { t: Q.get('t') } : Q.get('p') ? { p: Q.get('p') } : null, TAG = INV && (INV.t || INV.p).slice(-20);
 
 /* Всё, что нужно экранам, считается здесь один раз за отрисовку */
 function calc() {
@@ -126,6 +128,8 @@ const MF = ['января', 'февраля', 'марта', 'апреля', 'м�
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
 const title = r => { const w = C.plan(r.day); return isRun(r) ? r.day >= C.set.start && w.km && C.run(r.day) === r ? w.name : esc(r.name || 'Пробежка') : kind(r.type); };
 
+const soon = () => { if (C.left < 1) return ''; const w = C.plan(C.today + 1); return `<p class="soon">Завтра: <b>${low(w.t === 'str' ? 'Силовая' : w.km ? `${w.t === 'race' ? 'старт' : w.name}${/км/.test(w.name) || w.t === 'race' ? '' : ', ' + km(w.km)}` : 'Отдых')}</b></p>`; };
+
 const V = {
   today() {
     const T = C.today, a = answer(), al = !C.run(T) && !a.p && C.left >= 0 ? K.alarm({ runs: C.runs, days: C.days, today: T, b: C.b, since: C.demo ? T - 60 : C.set.made || C.set.start }) : null, m = al && st.quiet[al.k] !== T && !(C.auto.k === 'more' && al.k === 'jump') ? ALARM[al.k](al) : null, f = C.ck.feel;
@@ -133,7 +137,7 @@ const V = {
     <div class="card do"><h1>${a.t}</h1>${a.s ? `<p>${a.s}</p>` : ''}${a.f?.length ? `<div class="facts">${a.f.map(x => `<div><b>${x[0]}</b><small>${x[1]}</small></div>`).join('')}</div>` : ''}${a.p ? `<div class="row">${btn('yes', a.y, '', `data-v="${a.p}"`)}${btn('keep', 'По плану', 'q')}</div>` : a.b?.length ? `<div class="row">${a.b.map((x, j) => btn('sheet', x[1], j || x[0] === 'change' ? 'q' : '', `data-k="${x[0]}" data-v="${x[2] || ''}"`)).join('')}</div>` : ''}${a.auto ? '<button class="tiny" data-a="noauto">Вернуть как было в плане</button>' : ''}
     ${!C.demo && !C.own ? `<button class="note" data-a="sheet" data-k="race"><b>К чему готовимся?</b>${I.r}</button>` : ''}
     ${m ? `<div class="note warn"><b>${m[0]}</b>${m[1] ? `<button data-a="${m[1][0]}" data-${m[1][0] === 'sheet' ? 'k' : 'v'}="${m[1][1]}">${m[1][2]}</button>` : `<button data-a="hush" data-v="${al.k}">Понятно</button>`}</div>` : ''}
-    ${C.run(T) || C.left < 0 ? '' : `<small class="cap">Как самочувствие?</small><div class="feel" role="group" aria-label="Самочувствие">${['Плохо', 'Обычно', 'Отлично'].map((t, j) => chip('feel', [1, 3, 4][j], t, f === [1, 3, 4][j])).join('')}</div>`}${C.demo && !C.run(T) && C.plan(T).km && !a.p ? `<button class="tiny" data-a="ran">Пример: я пробежал</button>` : ''}</div>`;
+    ${st.easy ? soon() : C.run(T) || C.left < 0 ? '' : `<small class="cap">Как самочувствие?</small><div class="feel" role="group" aria-label="Самочувствие">${['Плохо', 'Обычно', 'Отлично'].map((t, j) => chip('feel', [1, 3, 4][j], t, f === [1, 3, 4][j])).join('')}</div>`}${C.demo && !C.run(T) && C.plan(T).km && !a.p ? `<button class="tiny" data-a="ran">Пример: я пробежал</button>` : ''}</div>`;
   },
   plan() {
     const a = C.set.start + wk * 7, p = C.planKm(wk), f = C.factKm(wk), days = [0, 1, 2, 3, 4, 5, 6].map(d => a + d); if (!days.includes(pick)) pick = days.includes(C.today) ? C.today : days.find(i => hard(C.plan(i))) ?? a;
@@ -228,23 +232,31 @@ const report = () => { const w = clamp(C.W, 0, C.pln.N - 1), a = C.set.start + w
 const PREVIEW = document.documentElement.dataset.preview === '1';
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, needIcon = ios && !installed && !PREVIEW;
 const hd = t => `<div class="sh"><h2>${t}</h2><button class="x" data-a="close" aria-label="Закрыть">${I.x}</button></div>`, back = (k, t = 'Назад') => btn('sheet', t, 'q wide', `data-k="${k}"`);
-const how = '<ol class="steps"><li><span>Откройте эту страницу в Safari</span></li><li><span>Нажмите «Поделиться», это квадрат со стрелкой вверх</span></li><li><span>Выберите «На экран „Домой“» и «Добавить»</span></li></ol>';
+const desk = !PREVIEW && matchMedia('(min-width:700px) and (pointer:fine)').matches;
+const how = '<ol class="steps bigs"><li><span>Нажмите «Поделиться», квадрат со стрелкой вверх. Если его не видно, сначала «•••» внизу</span></li><li><span>Листайте вниз и нажмите «На экран „Домой“», потом «Добавить»</span></li><li><span>Закройте Safari и нажмите новую иконку</span></li></ol>';
 const nameField = () => `<label class="f">Как к вам обращаться<input type="text" id="nm" maxlength="24" value="${esc(st.name)}" placeholder="Имя" autocomplete="off"></label>`;
+const OLD = document.documentElement.dataset.code === 'old';
+let pair = null; // код для телефона: { id, n, d } или { err }
 const S = {
   hi() {
-    const w = st.wish || { dist: 21.1, race: monday(C.today) + 16 * 7 + 6 }, k = st.hi, page = (t, sub, body, ok, more) => `<div class="intro"><div class="intop">${k ? `<button data-a="hi" data-v="${k - 1}" aria-label="Назад">${I.l}</button>` : '<span></span>'}<span class="pips" aria-label="Шаг ${k + 1} из 4">${[0, 1, 2, 3].map(j => `<i class="${j <= k ? 'on' : ''}"></i>`).join('')}</span><span></span></div><div class="inbox"><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}${body}${ok}${more || ''}</div></div>`, next = (v, t = 'Дальше') => btn('hi', t, 'wide', `data-v="${v}"`), tiny = (v, t) => `<button class="tiny" data-a="hi" data-v="${v}">${t}</button>`;
-    if (k === 0 && needIcon) return page('Поставьте иконку', 'Так приложение откроется на весь экран.', how, '', tiny(1, 'Просто посмотреть'));
+    const w = st.wish || { dist: 21.1, race: monday(C.today) + 16 * 7 + 6 }, k = st.hi, page = (t, sub, body, ok, more) => `<div class="intro"><div class="intop">${k ? `<button data-a="hi" data-v="${k - 1}" aria-label="Назад">${I.l}</button>` : '<span></span>'}<span class="pips" ${INV ? 'hidden' : ''} aria-label="Шаг ${k + 1} из 4">${[0, 1, 2, 3].map(j => `<i class="${j <= k ? 'on' : ''}"></i>`).join('')}</span><span></span></div><div class="inbox"><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}${body}${ok}${more || ''}</div></div>`, next = (v, t = 'Дальше') => btn('hi', t, 'wide', `data-v="${v}"`), tiny = (v, t) => `<button class="tiny" data-a="hi" data-v="${v}">${t}</button>`;
+    if (INV && OLD) return page('Код устарел', 'Покажите на компьютере новый: он живёт полчаса.', '', '');
+    if (k === 0 && needIcon) return page(INV ? 'Остался один шаг' : 'Поставьте иконку', INV ? 'Поставьте иконку. Часы уже подключены.' : 'Так приложение откроется на весь экран.', how, '', INV ? '' : tiny(1, 'Просто посмотреть'));
     if (k === 0) return page('Мой штаб', 'Каждое утро: сколько у вас сил и что делать.', `<label class="f">Как вас зовут?<input type="text" id="nm" maxlength="24" value="${esc(st.name)}" placeholder="Имя" autocomplete="off"></label>`, next(1, 'Начать'));
     if (k === 1) return page('К чему готовитесь?', '', `<div class="chips four">${[5, 10, 21.1, 42.2].map(d => chip('hid', d, ({ 21.1: '21 км', 42.2: '42 км' })[d] || d + ' км', w.dist === d)).join('')}</div><label class="f">Дата старта<input type="date" id="hd" value="${toIso(w.race)}" min="${toIso(C.today + 14)}" max="${toIso(C.today + 300)}"></label><p class="err" id="herr" hidden>Нужно от двух недель до десяти месяцев.</p>`, next(2), tiny('skip', 'Пока не знаю'));
     if (k === 2) return page('Когда удобно бегать?', 'От трёх до шести дней.', `<div class="chips seven">${DN.map((n, d) => chip('wday', d, n, st.days.includes(d))).join('')}</div><p class="err" id="derr" hidden></p>`, next(3));
     return page(PREVIEW ? 'Всё готово' : 'Подключим часы?', PREVIEW ? 'Покажу на примере, как всё устроено.' : 'Нужны Garmin. Это один раз, минуты на три.', '', PREVIEW ? next('tour', 'Показать') : btn('sheet', 'Подключить Garmin', 'wide', 'data-k="garmin"'), PREVIEW ? '' : tiny('tour', 'Сначала посмотрю на примере'));
   },
+  wait: v => `<div class="intro"><span></span><div class="inbox"><h1>${v ? 'Не получилось' : 'Подключаю часы'}</h1><p>${v || 'Обычно меньше минуты.'}</p>${v ? btn('enter', 'Попробовать ещё', 'wide') : '<div class="msg dots"><i></i><i></i><i></i></div>'}</div></div>`,
+  phone: () => pair?.done ? hd('Телефон подключён') + `<p class="lead">Дальше всё на телефоне. Часы и данные с этого компьютера удалены.</p>${btn('close', 'Готово', 'wide')}` : hd('Теперь телефон') + `<p class="lead">Наведите камеру айфона на код и нажмите на ссылку. Телефон подскажет остальное.</p>${pair?.err ? `<p class="err">${pair.err}</p>${btn('pair', 'Показать новый код', 'wide')}` : pair ? `<svg class="qr" viewBox="-4 -4 ${pair.n + 8} ${pair.n + 8}" role="img" aria-label="Код для камеры телефона" shape-rendering="crispEdges"><path d="${pair.d}"/></svg>` : '<div class="msg dots"><i></i><i></i><i></i></div>'}<p class="s">Не закрывайте это окно, пока на телефоне не откроется приложение. Код никому не пересылайте: он открывает ваши данные.</p>`,
+  menu: () => hd('Ещё') + [['tab', 'plan', 'Моя неделя'], ['tab', 'goal', 'Подготовка к старту'], ['tab', 'coach', 'Спросить тренера'], ['sheet', 'me', 'Профиль']].map(x => `<button class="go in" data-a="${x[0]}" data-${x[0] === 'sheet' ? 'k' : 'v'}="${x[1]}"><span><b>${x[2]}</b></span>${I.r}</button>`).join(''),
   install: () => hd('Иконка на айфоне') + how + '<p class="s" style="margin-top:12px">Часы подключайте уже из приложения с иконки: у него своя память, отдельная от Safari.</p>',
   me: () => hd('Профиль') + nameField() + `<h3 style="margin-top:24px">Часы Garmin</h3>${C.demo ? `<p class="s">Не подключены, поэтому данные пока для примера.</p>${btn('sheet', 'Подключить часы', 'wide', 'data-k="garmin"')}` : `<p class="s">${live ? `Подключены, обновлено ${ago(live.at)}.` : 'Данные ещё не загружены.'}${C.miss.length ? ' Часть данных Garmin сейчас не отдал.' : ''}</p>${fail ? `<p class="err">${fail}</p>` : ''}<div class="row">${fail === ERR.bad_key || fail === ERR.no_key ? btn('sheet', 'Вставить новый ключ', '', 'data-k="garmin"') : btn('refresh', busy ? 'Обновляю' : 'Обновить', '', busy ? 'disabled' : '')}${btn('sheet', 'Отключить', 'q', 'data-k="off"')}</div>`}
     ${C.demo ? `<h3 style="margin-top:24px">Посмотреть другое утро</h3><div class="chips">${Object.entries(SC).map(([k, s]) => chip('sc', k, s.n, st.sc === k)).join('')}</div>` : ''}${needIcon ? btn('sheet', 'Поставить иконку на айфон', 'q wide', 'data-k="install"') : ''}
+    <h3 style="margin-top:24px">Вид</h3><div class="chips">${chip('easy', 1, 'Крупный', st.easy)}${chip('easy', 0, 'Полный', !st.easy)}</div>${desk && !C.demo ? btn('pair', 'Перенести на телефон', 'q wide') : ''}
     ${btn('tour', 'Как пользоваться', 'q wide')}
     <p class="s" style="margin-top:22px">План и настройки хранятся только на этом телефоне. Приложение не ставит диагнозов.</p>`,
-  garmin: () => hd('Подключить часы') + (PREVIEW ? '<p>В просмотре часы не подключаются. Это заработает в установленном приложении: владелец часов один раз вставит ключ со своей страницы Garmin.</p>' : `<p class="s">Один раз, минуты на три. Удобнее открыть сайт Garmin на компьютере, а ключ переслать себе.</p><ol class="steps"><li><span>Откройте <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">страницу ключа Garmin</a> и войдите</span></li><li><span>Нажмите Create Key, срок выберите год</span></li><li><span>Скопируйте ключ и вставьте сюда</span></li></ol><label class="f">Ключ<input type="password" id="gk" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" id="gerr" hidden></p>${btn('connect', 'Подключить', 'wide')}<p class="s" style="margin-top:14px">Ключ даёт только чтение и хранится на этом телефоне в зашифрованном виде. Отозвать его можно на сайте Garmin.</p>`),
+  garmin: () => hd('Подключить часы') + (PREVIEW ? '<p>В просмотре часы не подключаются. Это заработает в установленном приложении: владелец часов один раз вставит ключ со своей страницы Garmin.</p>' : `<p class="s">${desk ? 'Один раз, минуты на три. В конце появится код для телефона.' : 'Проще на компьютере: откройте там эту же страницу. В конце появится код, наведёте на него камеру, и всё.'}</p><ol class="steps"><li><span>Откройте <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">страницу ключа Garmin</a> и войдите</span></li><li><span>Нажмите Create Key, срок выберите год (1 year), потом Create</span></li><li><span>Скопируйте ключ и вставьте сюда</span></li></ol><label class="f">Ключ<input type="password" id="gk" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" id="gerr" hidden></p>${btn('connect', 'Подключить', 'wide')}<p class="s" style="margin-top:14px">Ключ даёт только чтение и хранится на этом телефоне в зашифрованном виде. Отозвать его можно на сайте Garmin.</p>`),
   off: () => hd('Отключить часы?') + `<p>Ключ и загруженные данные удалятся с этого телефона.</p><div class="row">${btn('off', 'Отключить', 'h')}${btn('sheet', 'Назад', 'q', 'data-k="me"')}</div>`,
   why() { const p = C.R?.part || [null, null, null, null], d = C.day || {}, b = C.b, r = [['Сон', d.sl ? hm(d.sl) : '', word(p[0], 'хорошо', 'маловато', 'мало')], ['Пульс утром', d.rhr ? `${d.rhr}, обычно ${Math.round(b.rhr || d.rhr)}` : '', word(p[2], 'как обычно', 'чуть выше', 'высокий')], ['Восстановление', d.hrv ? `HRV ${d.hrv}, обычно ${Math.round(b.hrv || d.hrv)}` : '', word(p[1], 'в норме', 'неполное', 'слабое')], ['Заряд', d.bb ? `Body Battery ${d.bb} из 100` : '', word(p[3], 'полный', 'средний', 'низкий')]]; return hd(C.R?.score ? `Почему ${C.R.score}` : 'Ждём данные') + `<p>${whyText()}${C.R?.score ? '' : ' Откройте Garmin Connect на телефоне, и они придут.'}</p><div style="margin-top:12px">${r.map((x, j) => `<button class="go in" data-a="sheet" data-k="lane" data-v="${j}"><span><b>${x[0]}</b>${x[1] ? `<small>${x[1]}</small>` : ''}</span><em class="${x[2][1]}">${x[2][0]}</em></button>`).join('')}</div>`; },
   lane(v) { v = +v; const N = ['Сон', 'Пульс утром', 'Восстановление', 'Заряд'], T = ['Лучше всего от 7,5 часа. Сон сильнее всего влияет на силы.', 'Чем ниже, тем лучше отдохнули. Если выше обычного на 5 и больше, организм устал. На 10 и больше: возможно, начинается болезнь.', 'Часы смотрят, как ровно бьётся сердце ночью (HRV). Важен не один день, а несколько подряд.', 'Оценка запаса сил от Garmin (Body Battery). Чем ближе к 100, тем лучше.']; return hd(N[v]) + `<p>${T[v]}</p><svg class="ch" id="c-lane" data-v="${v}" role="img" aria-label="Последние 14 дней"></svg><small>Последние 14 дней</small>${back('why')}`; },
@@ -296,27 +308,50 @@ function charts() {
 /* Отрисовка */
 function draw(top) {
   calc(); const v = $('#view'), y = v.scrollTop; const typed = $('#qi')?.value; v.innerHTML = V[tab](); v.scrollTop = top ? 0 : y; if (tab === 'coach') { if (typed) $('#qi').value = typed; v.scrollTop = 1e6; }
-  $('#nav').innerHTML = TABS.map(t => `<button data-a="tab" data-v="${t[0]}" ${tab === t[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('');
+  $('.phone').classList.toggle('easy', !!st.easy);
+  $('#nav').innerHTML = st.easy ? tab === 'today' ? btn('sheet', 'Ещё', 'q', 'data-k="menu"') : btn('tab', 'На главную', 'q', 'data-v="today"') : TABS.map(t => `<button data-a="tab" data-v="${t[0]}" ${tab === t[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('');
   $('.phone').dataset.l = tab === 'today' ? C.R?.level ?? 'n' : tab === 'goal' ? 'g' : 'w';
   const s = $('#strip'); s.hidden = !(C.demo || fail || busy); s.textContent = C.demo ? 'Это пример. Подключить часы' : busy ? 'Обновляю данные с часов' : fail; charts(); save();
 }
-function open(k, v) { calc(); $('#toast').innerHTML = ''; if (!sheet) last = document.activeElement; const same = sheet && sheet.k === k && String(sheet.v ?? '') === String(v ?? ''), s = $('#sheet'), y = s.scrollTop, det = same && s.querySelector('details')?.open; sheet = { k, v }; s.innerHTML = S[k](v); s.classList.toggle('full', k === 'hi'); if (det) s.querySelector('details').open = true; s.hidden = $('#shade').hidden = false; s.scrollTop = same ? y : 0; if (!same) s.focus({ preventScroll: true }); if (k === 'race') checkRace(); charts(); }
+function open(k, v) { calc(); $('#toast').innerHTML = ''; if (!sheet) last = document.activeElement; const same = sheet && sheet.k === k && String(sheet.v ?? '') === String(v ?? ''), s = $('#sheet'), y = s.scrollTop, det = same && s.querySelector('details')?.open; sheet = { k, v }; s.innerHTML = S[k](v); s.classList.toggle('full', k === 'hi' || k === 'wait'); if (det) s.querySelector('details').open = true; s.hidden = $('#shade').hidden = false; s.scrollTop = same ? y : 0; if (!same) s.focus({ preventScroll: true }); if (k === 'race') checkRace(); charts(); }
 function close() { const was = sheet?.k; sheet = null; $('#sheet').classList.remove('full'); $('#sheet').hidden = $('#shade').hidden = true; if (last?.isConnected) last.focus({ preventScroll: true }); if (was === 'garmin' && !st.toured && !busy) { if (st.seen) tour(0); else open('hi'); } }
 function toast(t, u) { clearTimeout(tt); $('#toast').innerHTML = `<div><span style="padding:6px 0">${t}</span>${u ? '<button data-a="undo">Отменить</button>' : ''}</div>`; tt = setTimeout(() => { $('#toast').innerHTML = ''; }, 5000); }
 const go = (t, top = true) => { tab = t; try { history.replaceState(null, '', '#' + t); } catch { /* не важно */ } draw(top); };
 const apply = p => { st.hist.push(JSON.stringify(st.over)); st.hist = st.hist.slice(-10); Object.assign(st.over, p.o); draw(); };
 
 /* Сервер */
-const ERR = { bad_key: 'Garmin не принял ключ. Проверьте, что скопировали его целиком, или создайте новый.', no_key: 'Нужно подключить часы заново.', garmin_down: 'Garmin сейчас не отвечает. Попробуем позже.', garmin_busy: 'Garmin просит подождать. Попробуйте через несколько минут.', too_many: 'Слишком много попыток. Подождите 10 минут.', ask_limit: 'limit', ai_busy: 'limit', ai_down: 'off', no_ai: 'off', net: 'Нет связи. Показываю последние данные.' };
+const ERR = { bad_key: 'Garmin не принял ключ. Проверьте, что скопировали его целиком, или создайте новый.', no_key: 'Нужно подключить часы заново.', old_code: 'Код устарел. Покажите на компьютере новый.', garmin_down: 'Garmin сейчас не отвечает. Попробуем позже.', garmin_busy: 'Garmin просит подождать. Попробуйте через несколько минут.', too_many: 'Слишком много попыток. Подождите 10 минут.', ask_limit: 'limit', ai_busy: 'limit', ai_down: 'off', no_ai: 'off', net: 'Нет связи. Показываю последние данные.' };
 async function api(path, body) {
   let r; try { r = await fetch('.' + path, { method: body ? 'POST' : 'GET', headers: { 'x-shtab': '1', ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(90000) }); } catch { throw new Error(ERR.net); }
-  let j; try { j = await r.json(); } catch { throw new Error(ERR.net); } if (!r.ok) throw new Error(ERR[j.error] || 'Что-то пошло не так. Попробуйте ещё раз.'); return j;
+  let j; try { j = await r.json(); } catch { throw new Error(ERR.net); } if (!r.ok) throw Object.assign(new Error(ERR[j.error] || 'Что-то пошло не так. Попробуйте ещё раз.'), { code: j.error }); return j;
 }
 async function refresh(loud) {
   if (busy || st.mode !== 'garmin') return; busy = true; fail = ''; draw(); if (sheet?.k === 'me') open('me');
-  try { live = { ...await api('/api/data?today=' + toIso(localDay())), at: Date.now() }; store('shtab-data', live); if (loud) toast('Данные обновлены'); } catch (e) { fail = e.message; }
+  const data = () => api('/api/data?today=' + toIso(localDay()));
+  try { live = { ...await data().catch(async e => { if (e.code !== 'no_key' || !INV?.t) throw e; await api('/api/enter', INV); return data(); }), at: Date.now() }; store('shtab-data', live); if (loud) toast('Данные обновлены'); } catch (e) { fail = e.message; }
   busy = false; draw(); if (sheet?.k === 'me') open('me');
 }
+// Первый вход владельца часов: с компьютера по ключу или на телефоне по коду.
+async function begin(keep) { st = { ...FRESH(), ...keep, seen: true, mode: 'garmin' }; live = null; wk = null; lapsOf.clear(); fail = ''; sheet = { k: 'ok' }; close(); go('today'); await refresh(); if (live && st.wish) { calc(); makeRace(st.wish); draw(true); } return !!live; }
+async function enter() {
+  open('wait'); let p; try { p = (await api('/api/enter', INV)).p || {}; } catch (e) { return open('wait', e.message === ERR.net ? 'Нет связи. Проверьте интернет.' : e.message); }
+  const days = Array.isArray(p.days) ? [...new Set(p.days.map(Number))].filter(d => d >= 0 && d < 7).sort() : [], w = p.wish;
+  const ok = await begin({ name: String(p.name || '').slice(0, 24), ...(days.length > 2 && days.length < 7 && { days, longDay: days.includes(p.longDay) ? p.longDay : days.at(-1) }), wish: w && [5, 10, 21.1, 42.2].includes(w.dist) && w.race > localDay() ? { dist: w.dist, race: Math.round(w.race), name: String(w.name || '').slice(0, 40) } : null, easy: true });
+  store('shtab-in', TAG); if (installed) try { history.replaceState(null, '', '/'); } catch { /* не важно */ }
+  if (ok) tour(0); else open('me');
+}
+// Код на компьютере. Как только телефон вошёл, стираем ключ и данные отсюда: компьютер может быть чужим.
+let poll;
+async function makePair() {
+  clearInterval(poll); pair = null; open('phone');
+  try { pair = await api('/api/pair', { p: { name: st.name, days: st.days, longDay: st.longDay, wish: st.set && { dist: st.set.dist, race: st.set.race, name: st.set.name } } }); } catch (e) { pair = { err: e.message }; }
+  if (sheet?.k === 'phone') open('phone'); if (pair.err) return; const id = pair.id;
+  poll = setInterval(async () => {
+    if (sheet?.k !== 'phone' || pair?.id !== id) return clearInterval(poll); let r; try { r = await api('/api/pair/' + id); } catch { return; } if (pair?.id !== id) return;
+    if (r.done) { clearInterval(poll); try { await api('/api/disconnect', {}); } catch { return; } wipe(); pair = { done: true }; go('today'); open('phone'); } else if (r.old) { clearInterval(poll); pair = { err: 'Код устарел.' }; open('phone'); }
+  }, 3000);
+}
+function wipe() { store('shtab-data', null); live = null; lapsOf.clear(); fail = ''; const { name, toured, days, longDay, easy } = st; st = { ...FRESH(), name, toured, days, longDay, easy, seen: true }; wk = null; }
 async function getLaps(id) { if (lapsOf.has(id)) return; lapsOf.set(id, undefined); try { lapsOf.set(id, (await api('/api/run/' + encodeURIComponent(id))).laps); } catch { lapsOf.set(id, 'err'); } if (sheet?.k === 'act' && sheet.v === id) open('act', id); if (lapsOf.get(id) === 'err') lapsOf.delete(id); }
 
 
@@ -333,22 +368,27 @@ const TOUR = [
   ['goal', ['nav [data-v=coach]'], 'Откройте тренера', 'Нажмите подсвеченную кнопку внизу.', 1],
   ['coach', ['.ask form'], 'Спросите что угодно', 'Например: «Я устал, что делать?»']
 ];
-const hole = () => { const b = $('.phone').getBoundingClientRect(), k = $('.phone').clientLeft, q = TOUR[step][1].map(x => $(x)).filter(Boolean).map(e => e.getBoundingClientRect()).filter(x => x.height); if (!q.length) return null; const l = Math.min(...q.map(x => x.left)), t = Math.min(...q.map(x => x.top)), R = Math.max(...q.map(x => x.right)), B = Math.max(...q.map(x => x.bottom)); return { l: l - b.left - k, t: t - b.top - k, w: R - l, h: B - t, H: b.height - 2 * k, W: b.width - 2 * k }; };
+const EASY = [
+  ['today', ['.scene'], 'Ваши силы', 'От 0 до 100. Чем больше, тем лучше отдохнули.'],
+  ['today', ['.do h1', '.do .facts', '.do .row'], 'Что делать сегодня', 'Открывайте утром. Одно решение на день.'],
+  ['today', ['nav .btn'], 'Остальное здесь', 'Неделя, подготовка к старту и тренер.']
+], way = () => st.easy ? EASY : TOUR;
+const hole = () => { const b = $('.phone').getBoundingClientRect(), k = $('.phone').clientLeft, q = way()[step][1].map(x => $(x)).filter(Boolean).map(e => e.getBoundingClientRect()).filter(x => x.height); if (!q.length) return null; const l = Math.min(...q.map(x => x.left)), t = Math.min(...q.map(x => x.top)), R = Math.max(...q.map(x => x.right)), B = Math.max(...q.map(x => x.bottom)); return { l: l - b.left - k, t: t - b.top - k, w: R - l, h: B - t, H: b.height - 2 * k, W: b.width - 2 * k }; };
 function tour(n, dir = 1) {
-  if (n >= TOUR.length) return endTour(true); step = Math.max(0, n); const [t] = TOUR[step]; if (sheet) { sheet = { k: 'ok' }; close(); } if (tab !== t) { if (t === 'plan') { wk = null; pick = null; } go(t); }
-  const e = $(TOUR[step][1][0]); if (!e) return tour(step + dir, dir); // чего сегодня нет на экране, то пропускаем
-  const v = $('#view'); if (v.contains(e)) { v.scrollTop = 0; const last = $(TOUR[step][1].filter(x => $(x)).pop()).getBoundingClientRect(), lim = v.getBoundingClientRect(); if (last.bottom > lim.bottom - 8) v.scrollTop = last.bottom - lim.bottom + 16; }
+  if (n >= way().length) return endTour(true); step = Math.max(0, n); const [t] = way()[step]; if (sheet) { sheet = { k: 'ok' }; close(); } if (tab !== t) { if (t === 'plan') { wk = null; pick = null; } go(t); }
+  const e = $(way()[step][1][0]); if (!e) return tour(step + dir, dir); // чего сегодня нет на экране, то пропускаем
+  const v = $('#view'); if (v.contains(e)) { v.scrollTop = 0; const last = $(way()[step][1].filter(x => $(x)).pop()).getBoundingClientRect(), lim = v.getBoundingClientRect(); if (last.bottom > lim.bottom - 8) v.scrollTop = last.bottom - lim.bottom + 16; }
   paint(true);
 }
 function paint(focus) {
-  if (step < 0) return; const o = hole(), [, , t, s, tap] = TOUR[step], b = $('#tour'); if (!o) return; const pad = step === 0 ? 0 : 8, top = Math.max(4, o.t - pad), left = Math.max(4, o.l - pad), w = Math.min(o.W - left - 4, o.w + 2 * pad), h = Math.min(o.H - top - 4, o.h + 2 * pad - (step ? 0 : 34)), low = top + h / 2 < o.H / 2;
-  b.hidden = false; b.innerHTML = `<div class="hole ${tap ? 'tap' : ''}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"></div><div class="tip" role="dialog" aria-label="${t}" style="${low ? `top:${top + h + 14}px` : `bottom:${o.H - top + 14}px`}"><h2>${t}</h2><p>${typeof s === 'function' ? s() : s}</p><div class="tipf">${step === TOUR.length - 1 ? '<span></span>' : '<button data-t="end">Пропустить</button>'}<span class="pips">${TOUR.map((_, j) => `<i class="${j <= step ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${tap ? 'q' : ''}" data-t="next">${step === TOUR.length - 1 ? 'Готово' : 'Дальше'}</button></div></div>`;
+  if (step < 0) return; const o = hole(), [, , t, s, tap] = way()[step], b = $('#tour'); if (!o) return; const pad = step === 0 ? 0 : 8, top = Math.max(4, o.t - pad), left = Math.max(4, o.l - pad), w = Math.min(o.W - left - 4, o.w + 2 * pad), h = Math.min(o.H - top - 4, o.h + 2 * pad - (step ? 0 : 34)), low = top + h / 2 < o.H / 2;
+  b.hidden = false; b.innerHTML = `<div class="hole ${tap ? 'tap' : ''}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"></div><div class="tip" role="dialog" aria-label="${t}" style="${low ? `top:${top + h + 14}px` : `bottom:${o.H - top + 14}px`}"><h2>${t}</h2><p>${typeof s === 'function' ? s() : s}</p><div class="tipf">${step === way().length - 1 ? '<span></span>' : '<button data-t="end">Пропустить</button>'}<span class="pips">${way().map((_, j) => `<i class="${j <= step ? 'on' : ''}"></i>`).join('')}</span><button class="btn ${tap ? 'q' : ''}" data-t="next">${step === way().length - 1 ? 'Готово' : 'Дальше'}</button></div></div>`;
   const e = $('.tip'); if (e.offsetTop < 6) { e.style.top = '6px'; e.style.bottom = 'auto'; } else if (e.offsetTop + e.offsetHeight > o.H - 6) { e.style.top = 'auto'; e.style.bottom = '6px'; }
   if (focus) $('#tour .btn').focus({ preventScroll: true });
 }
 function endTour(done) { step = -1; st.toured = true; $('#tour').hidden = true; go('today'); if (done) toast('Готово! Повторить можно в профиле'); }
 $('#tour').addEventListener('click', e => {
-  e.stopPropagation(); const a = e.target.closest('[data-t]')?.dataset.t, x = TOUR[step]; if (a === 'end') return endTour(); if (a === 'next') return tour(step + 1);
+  e.stopPropagation(); const a = e.target.closest('[data-t]')?.dataset.t, x = way()[step]; if (a === 'end') return endTour(); if (a === 'next') return tour(step + 1);
   if (!x[4] || !e.target.closest('.hole')) return; const o = $('#tour'); o.hidden = true; const real = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-a]'); o.hidden = false; if (real) { A[real.dataset.a](real.dataset.v, real.dataset.k); tour(step + 1); } // нажали на подсвеченное: выполняем и идём дальше
 });
 
@@ -374,27 +414,28 @@ const A = {
   ran() { st.ran = C.today; go('today'); open('act', C.run(C.today).id); }, rpe(v) { st.rpe = { [C.today]: +v }; save(); open('act', sheet.v); },
   async share() { if (!card) return; if (PREVIEW && window.claude?.use) { const d = await window.claude.use('downloads').catch(() => null); if (d) { try { await d.save({ filename: 'moya-nedelya.png', data: card }); } catch { toast('Картинка не сохранилась'); } return; } } const f = new File([card], 'moya-nedelya.png', { type: 'image/png' }); try { if (!navigator.canShare?.({ files: [f] })) throw 0; await navigator.share({ files: [f] }); } catch (e) { if (e?.name !== 'AbortError') toast('Нажмите и подержите картинку, чтобы сохранить'); } },
   async copy() { const t = report(), p = $('#rept'); try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { p.textContent = t; p.hidden = false; const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Текст выделен, скопируйте его'); } },
-  refresh: () => refresh(true),
+  refresh: () => refresh(true), pair: () => makePair(), enter: () => enter(), easy(v) { st.easy = v === '1'; draw(); open('me'); },
   async connect() {
     const i = $('#gk'), k = i.value.trim(); if (!k || busy) return i.focus(); busy = true; const b = $('#sheet [data-a=connect]'); b.disabled = true; b.textContent = 'Проверяю'; $('#gerr').hidden = true;
     try { await api('/api/connect', { key: k }); } catch (e) { busy = false; b.disabled = false; b.textContent = 'Подключить'; $('#gerr').textContent = e.message === ERR.net ? 'Нет связи. Проверьте интернет и попробуйте ещё раз.' : e.message; $('#gerr').hidden = false; return; }
-    busy = false; fail = ''; const first = st.mode !== 'garmin'; if (first) { const { name, days, longDay, wish, toured } = st; st = { ...FRESH(), name, days, longDay, wish, toured, seen: true, mode: 'garmin' }; live = null; wk = null; } // новый ключ вместо старого план не трогает
-    lapsOf.clear(); sheet = { k: 'ok' }; close(); go('today'); await refresh(); if (!live) return open('me'); if (first && st.wish) { calc(); makeRace(st.wish); draw(true); } if (!st.toured) tour(0); else if (first && !st.wish) open('race');
+    busy = false; fail = '';
+    if (st.mode !== 'garmin') { const { name, days, longDay, wish, toured, easy } = st; if (!await begin({ name, days, longDay, wish, toured, easy })) return open('me'); if (desk) return makePair(); if (!st.toured) tour(0); else if (!st.set) open('race'); return; }
+    lapsOf.clear(); sheet = { k: 'ok' }; close(); go('today'); await refresh(); if (!live) open('me'); // новый ключ вместо старого план не трогает
   },
-  async off() { try { await api('/api/disconnect', {}); } catch { toast('Без связи отключить не получится. Попробуйте позже.'); return; } store('shtab-data', null); live = null; lapsOf.clear(); fail = ''; const { name, toured, days, longDay } = st; st = { ...FRESH(), name, toured, days, longDay, seen: true }; wk = null; close(); go('today'); toast('Часы отключены'); },
+  async off() { try { await api('/api/disconnect', {}); } catch { toast('Без связи отключить не получится. Попробуйте позже.'); return; } wipe(); close(); go('today'); toast('Часы отключены'); },
   setrace() {
     const v = $('#rd').value, e = $('#rerr'), race = v ? toDay(v) : 0; if (!race || race < C.today + 14 || race > C.today + 300) { e.textContent = 'Выберите дату от двух недель до десяти месяцев вперёд.'; e.hidden = false; return; }
     makeRace({ name: $('#rn').value.trim(), race, dist: +$('#rk').value }); st.hist = []; go('goal'); open('days');
   },
   shoe(v) { const base = st.shoes || shoes().map(({ km, ...s }) => s), n = clamp(+$('#sk').value || 0, 0, 3000), x = { id: +v || Date.now(), name: $('#sn').value.trim() || 'Кроссовки', from: n, lim: clamp(+$('#sl').value || 700, 100, 3000), use: $('#su').value, since: C.today + (C.run(C.today) ? 1 : 0) }; st.shoes = v ? base.map(s => s.id === +v ? x : s) : [...base, x]; draw(); open('shoes'); }, noshoe(v) { st.shoes = (st.shoes || shoes().map(({ km, ...s }) => s)).filter(s => s.id !== +v); draw(); open('shoes'); }
 };
-document.addEventListener('click', e => { if (e.target.id === 'shade') return sheet?.k !== 'hi' && A.close(); if (e.target.closest('#strip')) return open(C.demo ? 'garmin' : 'me'); const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b.dataset.k); });
-document.addEventListener('keydown', e => { if (step >= 0 && e.key === 'Escape') return endTour(); if (!sheet) return; if (e.key === 'Escape' && sheet.k !== 'hi') A.close(); if (e.key === 'Tab') { const f = [...$('#sheet').querySelectorAll('button:not(:disabled),input,select,a,summary')], a = f[0], z = f[f.length - 1]; if (e.shiftKey && (document.activeElement === a || document.activeElement === $('#sheet'))) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
+document.addEventListener('click', e => { if (e.target.id === 'shade') return !['hi', 'wait'].includes(sheet?.k) && A.close(); if (e.target.closest('#strip')) return open(C.demo ? 'garmin' : 'me'); const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b.dataset.k); });
+document.addEventListener('keydown', e => { if (step >= 0 && e.key === 'Escape') return endTour(); if (!sheet) return; if (e.key === 'Escape' && !['hi', 'wait'].includes(sheet.k)) A.close(); if (e.key === 'Tab') { const f = [...$('#sheet').querySelectorAll('button:not(:disabled),input,select,a,summary')], a = f[0], z = f[f.length - 1]; if (e.shiftKey && (document.activeElement === a || document.activeElement === $('#sheet'))) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'goal') { st.set = { ...(st.set || C.set), goal: +t.value }; calc(); $('#aimbox').innerHTML = aimBox(); save(); } if (t.id === 'nm') { st.name = t.value.trim(); save(); if (tab === 'today') draw(); } if (t.dataset.ck) { st.ck[t.dataset.ck] = t.checked ? 1 : 0; save(); } });
 document.addEventListener('submit', e => { e.preventDefault(); const i = $('#qi'), q = i?.value.trim(); if (q && !asking) { i.value = ''; say(q); } });
 document.addEventListener('change', e => { if (e.target.id === 'rk' && ($('#rn').value === C.set.name || /^(5 км|10 км|Полумарафон|Марафон)$/.test($('#rn').value))) $('#rn').value = K.distName(+e.target.value); if (['rd', 'rk'].includes(e.target.id)) checkRace(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (V[h] && h !== tab) { tab = h; draw(true); } });
 let seenDay = localDay(); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (seenDay !== localDay()) { seenDay = localDay(); wk = null; pick = null; if (sheet) close(); draw(true); } if (st.mode === 'garmin' && (!live || Date.now() - live.at > 6e5)) refresh(); });
 new ResizeObserver(() => { if (C) { charts(); paint(); } }).observe($('.phone'));
-{ const h = location.hash.slice(1); if (V[h]) tab = h; draw(true); if (!st.seen) open('hi'); else if (!st.toured && st.mode === 'demo') tour(0); if (st.mode === 'garmin' && (!live || Date.now() - live.at > 6e5)) refresh(); }
+{ const h = location.hash.slice(1); if (V[h]) tab = h; draw(true); if (INV && st.mode !== 'garmin' && load('shtab-in') !== TAG) { if (needIcon || OLD && !INV.t) { st.hi = 0; open('hi'); } else enter(); } else if (!st.seen) open('hi'); else if (!st.toured && st.mode === 'demo') tour(0); if (st.mode === 'garmin' && (!live || Date.now() - live.at > 6e5)) refresh(); }
 if ('serviceWorker' in navigator && !PREVIEW) navigator.serviceWorker.register('./sw.js').catch(() => {});
