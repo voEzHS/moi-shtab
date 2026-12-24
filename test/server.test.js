@@ -25,3 +25,17 @@ test('ИИ-тренер: только владельцу часов, ответ 
   process.env.ANTHROPIC_API_KEY = 'k-test'; const r = await post({ cookie: c }), j = await r.json(); assert.equal(r.status, 200); assert.equal(j.t, 'Отдохните сегодня.'); assert.equal(j.act.type, 'skip'); assert.equal(ai.last.key, 'k-test'); assert.match(ai.last.body.messages[0].content, /марафон/); assert.equal((await post({ cookie: c }, { facts: {}, talk: [] })).status, 400);
 });
 test('неизвестные действия ИИ отбрасываются', async () => { const { tidy } = await import('../public/coach.js'); assert.equal(tidy({ answer: 'x', action: { type: 'delete_all' } }).act, undefined); assert.throws(() => tidy({})); assert.deepEqual(tidy({ answer: 'x', action: { type: 'trip', days: ['2026-12-25', 'завтра'], zone: '<b>' } }).act.days, ['2026-12-25']); });
+test('код для телефона: ссылка, иконка, вход, отметка на компьютере', async () => {
+  const post = (p, b, cookie) => fetch(B + p, { method: 'POST', headers: { ...H, ...(cookie && { cookie }) }, body: JSON.stringify(b) });
+  assert.equal((await post('/api/pair', { p: {} })).status, 401);
+  const cookie = (await post('/api/connect', { key: KEY })).headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  const q = await (await post('/api/pair', { p: { name: 'Имя' } }, cookie)).json(); assert.match(q.id, /^[\w-]{20}$/); assert.ok(q.n > 20 && q.d.startsWith('M'));
+  const page = await (await fetch(B + '/?p=' + q.id)).text(); assert.match(page, /data-code="ok"/); assert.ok(page.includes('manifest.webmanifest?p=' + q.id));
+  const m = await (await fetch(B + '/manifest.webmanifest?p=' + q.id)).json(), t = new URL(m.start_url, B).searchParams.get('t'); assert.ok(t && !JSON.stringify(m).includes(KEY));
+  assert.equal((await (await fetch(B + '/api/pair/' + q.id, { headers: { ...H, cookie } })).json()).done, false);
+  const r = await post('/api/enter', { t }); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { p: { name: 'Имя' } });
+  const c2 = r.headers.getSetCookie().map(c => c.split(';')[0]).join('; '); assert.equal((await fetch(B + '/api/data?today=' + today, { headers: { ...H, cookie: c2 } })).status, 200);
+  assert.equal((await (await fetch(B + '/api/pair/' + q.id, { headers: { ...H, cookie } })).json()).done, true);
+  for (const b of [{ t: t.slice(0, -4) + 'AAAA' }, { p: 'нет' }, { t: 'x' }, {}]) assert.equal((await post('/api/enter', b)).status, 410);
+  assert.match(await (await fetch(B + '/?p=zzz"><b>')).text(), /data-code="old"/); assert.equal(new URL((await (await fetch(B + '/manifest.webmanifest?p=no')).json()).start_url, B).search, '');
+});
