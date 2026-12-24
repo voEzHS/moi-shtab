@@ -196,16 +196,17 @@ function facts() {
 }
 let ai = null; const aiOn = async () => ai ??= (await api('/api/ai', {}).catch(() => ({}))).on ?? null;
 let brain; // просмотр макета: Claude смотрящего. Установленное приложение: наш сервер.
-async function askAI(talk) {
-  if (!PREVIEW) { if (st.ai !== 1 || !await aiOn()) throw new Error('off'); return tidy2(await api('/api/ask', { facts: facts(), talk })); } // без ИИ ничего никуда не отправляем
+async function askAI(talk, tip) {
+  const F = { ...facts(), 'проверенная подсказка': tip };
+  if (!PREVIEW) { if (st.ai !== 1 || !await aiOn()) throw new Error('off'); return tidy2(await api('/api/ask', { facts: F, talk })); } // без ИИ ничего никуда не отправляем
   brain ??= window.claude?.use ? await Promise.race([window.claude.use('sample'), new Promise(r => setTimeout(r, 20000, null))]) : null; if (!brain) { brain = undefined; throw new Error('off'); }
-  return tidy(await brain.json(prompt(facts(), talk), { cache: false }));
+  return tidy(await brain.json(prompt(F, talk), { cache: false }));
 }
 const tidy2 = o => ({ t: String(o.t || ''), act: o.act });
 async function say(q) {
   if (asking || !q) return; st.talk.push({ me: 1, t: q }); st.talk = st.talk.slice(-24); asking = true; go('coach'); let a;
   if (risk(q)) a = { ...byRules(q), rule: 1 }; // про боль и болезнь отвечаем проверенным текстом
-  else try { a = await askAI(st.talk.slice(-10).map(m => ({ me: m.me, t: m.t }))); a.act ||= byRules(q).act; } catch (e) { a = { ...byRules(q), rule: 1 }; if (e?.code === 'ask_limit') a.t = 'На сегодня бесплатные ответы ИИ закончились, завтра будут снова. ' + a.t; else if (/rate|limit|busy/.test(e?.code || '')) a.t = 'ИИ просит подождать минуту. Пока отвечу по данным. ' + a.t; }
+  else try { a = await askAI(st.talk.slice(-10).map(m => ({ me: m.me, t: m.t })), byRules(q).t); a.act ||= byRules(q).act; } catch (e) { a = { ...byRules(q), rule: 1 }; if (e?.code === 'ask_limit') a.t = 'На сегодня бесплатные ответы ИИ закончились, завтра будут снова. ' + a.t; else if (/rate|limit|busy/.test(e?.code || '')) a.t = 'ИИ просит подождать минуту. Пока отвечу по данным. ' + a.t; }
   asking = false; st.talk.push(a); save(); if (tab === 'coach') draw();
 }
 function byRules(q) {
