@@ -7,12 +7,15 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "node build.js",
     "start": "node server.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@garmin/fitsdk": "21.171.0",
+    "esbuild": "0.28.2",
     "fflate": "0.8.4",
-    "qrcode-generator": "2.0.4"
+    "libcurl.js": "0.7.5",
+    "ws": "8.23.4"
   }
 }
