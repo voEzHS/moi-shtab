@@ -19,7 +19,7 @@ export const raceTime = (vd, km) => { let a = km * 120, b = km * 900; for (let j
 export const paces = vd => { const p = { E: paceAt(vd, .67), T: paceAt(vd, .88), I: paceAt(vd, .975), R: paceAt(vd, .6) }; return { p, band: { E: [paceAt(vd, .72), paceAt(vd, .62)], T: [p.T - 4, p.T + 5], I: [p.I - 4, p.I + 4], R: [p.R - 10, p.R + 20] } }; };
 
 // Форма по пробежкам: сколько сил уходит на темп, видно по пульсу.
-export const isRun = r => /(^|_)(running|run)$/.test(r.type || ''); // и virtual_run, и trail_running
+export const isRun = r => /(^|_)(running|run)$/.test(r.type || '') && !(r.km < .3); // и virtual_run, и trail_running
 export const runVdot = (r, hrMax, hrRest) => {
   if (!isRun(r) || !r.km || r.km < 3 || !r.t || r.t < 900 || !r.h || !hrMax || !hrRest || hrMax - hrRest < 60) return null;
   const x = (r.h - hrRest) / (hrMax - hrRest); if (x < .55 || x > .87) return null;
