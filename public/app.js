@@ -205,7 +205,7 @@ const tidy2 = o => ({ t: String(o.t || ''), act: o.act });
 async function say(q) {
   if (asking || !q) return; st.talk.push({ me: 1, t: q }); st.talk = st.talk.slice(-24); asking = true; go('coach'); let a;
   if (risk(q)) a = { ...byRules(q), rule: 1 }; // про боль и болезнь отвечаем проверенным текстом
-  else try { a = await askAI(st.talk.slice(-10).map(m => ({ me: m.me, t: m.t }))); } catch (e) { a = { ...byRules(q), rule: 1 }; if (e?.code === 'ask_limit') a.t = 'На сегодня бесплатные ответы ИИ закончились, завтра будут снова. ' + a.t; else if (/rate|limit|busy/.test(e?.code || '')) a.t = 'ИИ просит подождать минуту. Пока отвечу по данным. ' + a.t; }
+  else try { a = await askAI(st.talk.slice(-10).map(m => ({ me: m.me, t: m.t }))); a.act ||= byRules(q).act; } catch (e) { a = { ...byRules(q), rule: 1 }; if (e?.code === 'ask_limit') a.t = 'На сегодня бесплатные ответы ИИ закончились, завтра будут снова. ' + a.t; else if (/rate|limit|busy/.test(e?.code || '')) a.t = 'ИИ просит подождать минуту. Пока отвечу по данным. ' + a.t; }
   asking = false; st.talk.push(a); save(); if (tab === 'coach') draw();
 }
 function byRules(q) {
