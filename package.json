@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@garmin/fitsdk": "21.171.0",
-    "fflate": "0.8.4"
+    "fflate": "0.8.4",
+    "qrcode-generator": "2.0.4"
   }
 }

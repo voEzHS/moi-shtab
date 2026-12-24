@@ -6,6 +6,7 @@ import { join, extname } from 'node:path';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { getToken, loadAll, loadLaps, GarminError } from './lib/garmin.js';
 import { ask } from './lib/ask.js';
+import qrcode from 'qrcode-generator';
 
 const PROD = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
 const SECRET = process.env.COOKIE_SECRET || '';
@@ -36,6 +37,13 @@ const body = req => new Promise((ok, no) => { let s = ''; req.on('data', d => { 
 const tries = new Map(); // подключение: 10 попыток за 10 минут, вопросы тренеру: 40 в сутки с одного адреса
 const limited = (req, what = 'c', max = 10, ms = 6e5) => { const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim() + what, now = Date.now(); if (tries.size > 5000) tries.clear(); const a = (tries.get(ip) || []).filter(t => now - t < ms); a.push(now); tries.set(ip, a); return a.length > max; };
 
+// Перенос на телефон: компьютер показывает код, телефон открывает ссылку и ставит иконку уже с подключёнными часами.
+// Память иконки на айфоне отдельная от Safari, поэтому доступ едет в адресе запуска, зашифрованный этим сервером.
+const pairs = new Map(), LIFE = 30 * 6e4;
+const pairOf = id => { for (const [k, x] of pairs) if (Date.now() > x.until) pairs.delete(k); return pairs.get(id); };
+const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return { n, d }; };
+const ticket = (id, x) => seal(JSON.stringify({ id, k: x.k, p: x.p }));
+
 async function api(req, res, url) {
   if (req.headers['x-shtab'] !== '1') return json(res, 403, { error: 'forbidden' });
   const p = url.pathname;
@@ -44,20 +52,36 @@ async function api(req, res, url) {
     const k = String((await body(req)).key || '').trim(); if (k.length < 10 || k.length > 8000 || /[^\x21-\x7e]/.test(k)) return json(res, 400, { error: 'bad_key' });
     await getToken(k, true); return json(res, 200, { ok: true }, { 'Set-Cookie': setKey(k) });
   }
+  if (p === '/api/enter' && req.method === 'POST') { // вход с телефона по коду или из иконки
+    if (limited(req, 'e', 30)) return json(res, 429, { error: 'too_many' });
+    const b = await body(req), x = pairOf(String(b.p || '')); let o = null; if (x) o = { id: b.p, k: x.k, p: x.p }; else if (b.t) try { o = JSON.parse(unseal(String(b.t))); } catch { /* чужая или испорченная ссылка */ }
+    if (!o?.k) return json(res, 410, { error: 'old_code' });
+    const y = pairOf(o.id); if (y) y.done = true; return json(res, 200, { p: o.p || {} }, { 'Set-Cookie': setKey(o.k) });
+  }
   if (p === '/api/disconnect' && req.method === 'POST') return json(res, 200, { ok: true }, { 'Set-Cookie': clearKey() });
   const key = readKey(req); if (!key) return json(res, 401, { error: 'no_key' }); // дальше только владелец часов
   if (p === '/api/ask' && req.method === 'POST') { if (limited(req, 'a', 40, 864e5)) return json(res, 429, { error: 'ask_limit' }); return json(res, 200, await ask(await body(req))); }
+  if (p === '/api/pair' && req.method === 'POST') {
+    if (limited(req, 'p', 30)) return json(res, 429, { error: 'too_many' });
+    const q = (await body(req)).p; if (JSON.stringify(q ?? {}).length > 1000) return json(res, 400, { error: 'bad_request' });
+    if (pairs.size > 200) pairs.clear(); const id = randomBytes(15).toString('base64url'); pairs.set(id, { k: key, p: q ?? {}, until: Date.now() + LIFE, done: false });
+    return json(res, 200, { id, ...qr(`${PROD ? 'https' : 'http'}://${req.headers.host}/?p=${id}`) });
+  }
+  const pm = p.match(/^\/api\/pair\/([\w-]{20})$/); if (pm && req.method === 'GET') { const x = pairOf(pm[1]); return json(res, 200, { done: !!x?.done, old: !x }); }
   if (req.method !== 'GET') return json(res, 405, { error: 'method' });
   if (p === '/api/data') { const t = url.searchParams.get('today') || ''; if (!/^\d{4}-\d\d-\d\d$/.test(t) || Math.abs(Date.parse(t) - Date.now()) > 2 * 864e5) return json(res, 400, { error: 'bad_request' }); return json(res, 200, await loadAll(key, t)); }
   const m = p.match(/^\/api\/run\/(\d{1,20})$/); if (m) return json(res, 200, { laps: await loadLaps(key, m[1]) });
   return json(res, 404, { error: 'not_found' });
 }
 
-export const server = http.createServer(async (req, res) => {
+export const server = http.createServer({ maxHeaderSize: 32768 }, async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    const pid = url.searchParams.get('p');
+    if (pid && url.pathname === '/') { const x = pairOf(pid), h = files.get('/').toString().replace('<html', `<html data-code="${x ? 'ok' : 'old'}"`); return send(res, 200, x ? h.replace('./manifest.webmanifest', './manifest.webmanifest?p=' + pid) : h, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' }); }
+    if (pid && url.pathname === '/manifest.webmanifest') { const x = pairOf(pid), m = JSON.parse(files.get(url.pathname)); if (x) m.start_url = '/?t=' + ticket(pid, x); return send(res, 200, JSON.stringify(m), { 'Content-Type': MIME['.webmanifest'], 'Cache-Control': 'no-store' }); }
     const f = files.get(url.pathname); if (!f || !['GET', 'HEAD'].includes(req.method)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
     const ext = url.pathname === '/' ? '.html' : extname(url.pathname);
     send(res, 200, req.method === 'HEAD' ? undefined : f, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000, immutable' : 'no-cache' });
